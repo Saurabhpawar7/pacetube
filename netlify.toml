@@ -9,6 +9,11 @@
   status = 200
 
 [[redirects]]
+  from = "/api/nvidia/models"
+  to = "/.netlify/functions/nvidia-models"
+  status = 200
+
+[[redirects]]
   from = "/api/yt/resolve"
   to = "/.netlify/functions/yt-resolve"
   status = 200

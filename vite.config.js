@@ -92,6 +92,29 @@ function youtubeProxyPlugin() {
       server.middlewares.use(async (req, res, next) => {
         if (!req.url) return next();
 
+        if (req.url === '/api/nvidia/models' && req.method === 'GET') {
+          res.setHeader('Content-Type', 'application/json');
+          try {
+            const authHeader = req.headers.authorization || '';
+            const apiKey = authHeader.replace(/^Bearer\s+/i, '').trim();
+            if (!apiKey) {
+              res.statusCode = 400;
+              res.end(JSON.stringify({ error: 'Missing NVIDIA API key' }));
+              return;
+            }
+            const upstream = await fetch('https://integrate.api.nvidia.com/v1/models', {
+              headers: { Authorization: `Bearer ${apiKey}` },
+            });
+            const text = await upstream.text();
+            res.statusCode = upstream.status;
+            res.end(text);
+          } catch (err) {
+            res.statusCode = 502;
+            res.end(JSON.stringify({ error: err.message || 'Failed to load NVIDIA models' }));
+          }
+          return;
+        }
+
         if (req.url === '/api/nvidia/chat' && req.method === 'POST') {
           res.setHeader('Content-Type', 'application/json');
           try {

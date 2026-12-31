@@ -26,6 +26,9 @@ function loadInitialState() {
             nvidiaApiKey: '',
             nvidiaModel: DEFAULT_NVIDIA_MODEL,
             ...(parsed.settings || {}),
+            ...(parsed.settings?.nvidiaModel === 'meta/llama-3.3-70b-instruct'
+              ? { nvidiaModel: DEFAULT_NVIDIA_MODEL }
+              : {}),
           },
         };
       }

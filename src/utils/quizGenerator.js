@@ -230,14 +230,35 @@ export function parseQuizJSON(rawText) {
 }
 
 export const NVIDIA_MODELS = [
-  { id: 'meta/llama-3.3-70b-instruct', label: 'Llama 3.3 70B Instruct (Recommended)' },
-  { id: 'nvidia/llama-3.1-nemotron-70b-instruct', label: 'NVIDIA Nemotron 70B Instruct' },
+  { id: 'nvidia/nemotron-3.5-lightning-30b-a3b', label: 'NVIDIA Nemotron 3.5 Lightning 30B (Recommended)' },
+  { id: 'nvidia/nemotron-3.5-super-vl-120b-a12b', label: 'NVIDIA Nemotron 3.5 Super 120B' },
+  { id: 'qwen/qwen3-coder-480b-a35b-instruct', label: 'Qwen 3 Coder 480B Instruct' },
   { id: 'meta/llama-3.1-8b-instruct', label: 'Llama 3.1 8B Instruct (Fast)' },
   { id: 'mistralai/mixtral-8x22b-instruct-v0.1', label: 'Mixtral 8x22B Instruct' },
-  { id: 'qwen/qwen2.5-72b-instruct', label: 'Qwen 2.5 72B Instruct' },
 ];
 
 export const DEFAULT_NVIDIA_MODEL = NVIDIA_MODELS[0].id;
+
+/**
+ * Fetches the live list of active model IDs from the user's NVIDIA account.
+ */
+export async function fetchLiveNvidiaModels(apiKey) {
+  if (!apiKey) {
+    throw new Error('Enter your NVIDIA API key first.');
+  }
+  const res = await fetch('/api/nvidia/models', {
+    headers: { Authorization: `Bearer ${apiKey}` },
+  });
+  if (!res.ok) {
+    throw new Error(`Could not fetch models (${res.status}).`);
+  }
+  const data = await res.json();
+  const list = Array.isArray(data?.data) ? data.data : [];
+  return list
+    .map((m) => m.id)
+    .filter(Boolean)
+    .sort((a, b) => a.localeCompare(b));
+}
 
 /**
  * Calls NVIDIA NIM (OpenAI-compatible) via local Vite proxy (/api/nvidia/chat)

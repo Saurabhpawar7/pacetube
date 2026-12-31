@@ -1,6 +1,10 @@
 import React, { useState } from 'react';
-import { Download, KeyRound, Moon, Sun, Upload, X } from 'lucide-react';
-import { DEFAULT_NVIDIA_MODEL, NVIDIA_MODELS } from '../utils/quizGenerator';
+import { Download, KeyRound, Loader2, Moon, RefreshCw, Sun, Upload, X } from 'lucide-react';
+import {
+  DEFAULT_NVIDIA_MODEL,
+  fetchLiveNvidiaModels,
+  NVIDIA_MODELS,
+} from '../utils/quizGenerator';
 
 export default function SettingsModal({
   settings,
@@ -13,9 +17,42 @@ export default function SettingsModal({
   const [model, setModel] = useState(settings.nvidiaModel || DEFAULT_NVIDIA_MODEL);
   const [dailyMinutes, setDailyMinutes] = useState(settings.defaultDailyMinutes || 30);
   const [theme, setTheme] = useState(settings.theme || 'light');
+  const [liveModels, setLiveModels] = useState([]);
+  const [loadingModels, setLoadingModels] = useState(false);
+  const [modelsError, setModelsError] = useState('');
 
-  const isPresetModel = NVIDIA_MODELS.some((m) => m.id === model);
+  const availableModels =
+    liveModels.length > 0
+      ? liveModels.map((id) => ({ id, label: id }))
+      : NVIDIA_MODELS;
+
+  const isPresetModel = availableModels.some((m) => m.id === model);
   const [useCustomModel, setUseCustomModel] = useState(!isPresetModel);
+
+  const handleLoadLiveModels = async () => {
+    setModelsError('');
+    if (!apiKey.trim()) {
+      setModelsError('Paste your nvapi-... key first, then click Load Live Models.');
+      return;
+    }
+    setLoadingModels(true);
+    try {
+      const ids = await fetchLiveNvidiaModels(apiKey.trim());
+      if (!ids.length) throw new Error('No models returned for this key.');
+      setLiveModels(ids);
+      if (!ids.includes(model)) {
+        const preferred =
+          ids.find((id) => /nemotron.*lightning|nemotron.*super|llama-3\.1-8b|qwen.*instruct/i.test(id)) ||
+          ids[0];
+        setModel(preferred);
+        setUseCustomModel(false);
+      }
+    } catch (err) {
+      setModelsError(err.message || 'Could not load live models.');
+    } finally {
+      setLoadingModels(false);
+    }
+  };
 
   const handleSave = () => {
     onSaveSettings({
@@ -121,7 +158,21 @@ export default function SettingsModal({
           </div>
 
           <div className="field">
-            <label className="label">NVIDIA Model</label>
+            <div className="row-between mb-2">
+              <label className="label" style={{ margin: 0 }}>
+                NVIDIA Model {liveModels.length > 0 ? `(${liveModels.length} live)` : ''}
+              </label>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                style={{ padding: '4px 9px', fontSize: '0.75rem' }}
+                disabled={loadingModels}
+                onClick={handleLoadLiveModels}
+              >
+                {loadingModels ? <Loader2 size={12} className="spin" /> : <RefreshCw size={12} />}
+                {loadingModels ? 'Loading…' : 'Load Live Models'}
+              </button>
+            </div>
             <select
               className="select"
               value={useCustomModel ? '__custom__' : model}
@@ -134,7 +185,7 @@ export default function SettingsModal({
                 }
               }}
             >
-              {NVIDIA_MODELS.map((m) => (
+              {availableModels.map((m) => (
                 <option key={m.id} value={m.id}>
                   {m.label}
                 </option>
@@ -144,10 +195,15 @@ export default function SettingsModal({
             {useCustomModel && (
               <input
                 className="input mt-2"
-                placeholder="e.g. meta/llama-3.3-70b-instruct"
+                placeholder="e.g. nvidia/nemotron-3.5-lightning-30b-a3b"
                 value={model}
                 onChange={(e) => setModel(e.target.value)}
               />
+            )}
+            {modelsError && (
+              <p className="helper-text" style={{ color: 'var(--danger)' }}>
+                {modelsError}
+              </p>
             )}
           </div>
 
