@@ -1,0 +1,24 @@
+[build]
+  command = "npm run build"
+  publish = "dist"
+  functions = "netlify/functions"
+
+[[redirects]]
+  from = "/api/nvidia/chat"
+  to = "/.netlify/functions/nvidia-chat"
+  status = 200
+
+[[redirects]]
+  from = "/api/yt/resolve"
+  to = "/.netlify/functions/yt-resolve"
+  status = 200
+
+[[redirects]]
+  from = "/api/yt/transcript"
+  to = "/.netlify/functions/yt-transcript"
+  status = 200
+
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
