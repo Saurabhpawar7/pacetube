@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Download, KeyRound, Moon, Sun, Upload, X } from 'lucide-react';
+import { DEFAULT_NVIDIA_MODEL, NVIDIA_MODELS } from '../utils/quizGenerator';
 
 export default function SettingsModal({
   settings,
@@ -8,14 +9,19 @@ export default function SettingsModal({
   onImportData,
   onClose,
 }) {
-  const [apiKey, setApiKey] = useState(settings.geminiApiKey || '');
+  const [apiKey, setApiKey] = useState(settings.nvidiaApiKey || '');
+  const [model, setModel] = useState(settings.nvidiaModel || DEFAULT_NVIDIA_MODEL);
   const [dailyMinutes, setDailyMinutes] = useState(settings.defaultDailyMinutes || 30);
   const [theme, setTheme] = useState(settings.theme || 'light');
+
+  const isPresetModel = NVIDIA_MODELS.some((m) => m.id === model);
+  const [useCustomModel, setUseCustomModel] = useState(!isPresetModel);
 
   const handleSave = () => {
     onSaveSettings({
       ...settings,
-      geminiApiKey: apiKey.trim(),
+      nvidiaApiKey: apiKey.trim(),
+      nvidiaModel: model.trim() || DEFAULT_NVIDIA_MODEL,
       defaultDailyMinutes: Number(dailyMinutes) || 30,
       theme,
     });
@@ -91,19 +97,58 @@ export default function SettingsModal({
           <div className="field">
             <label className="label">
               <span className="row" style={{ gap: 6 }}>
-                <KeyRound size={14} /> Gemini API Key (Optional)
+                <KeyRound size={14} /> NVIDIA API Key (build.nvidia.com)
               </span>
             </label>
             <input
               type="password"
               className="input"
-              placeholder="AIza..."
+              placeholder="nvapi-..."
               value={apiKey}
               onChange={(e) => setApiKey(e.target.value)}
             />
             <p className="helper-text">
-              Stored only in your browser’s localStorage. Enables 1-click AI practice quizzes generated directly from lecture transcripts and notes.
+              Stored only in your browser’s localStorage and sent via the local proxy (<code>/api/nvidia/chat</code>) to avoid CORS issues. Get a free key at{' '}
+              <a
+                href="https://build.nvidia.com/explore/discover"
+                target="_blank"
+                rel="noreferrer"
+                style={{ color: 'var(--accent)' }}
+              >
+                build.nvidia.com
+              </a>.
             </p>
+          </div>
+
+          <div className="field">
+            <label className="label">NVIDIA Model</label>
+            <select
+              className="select"
+              value={useCustomModel ? '__custom__' : model}
+              onChange={(e) => {
+                if (e.target.value === '__custom__') {
+                  setUseCustomModel(true);
+                } else {
+                  setUseCustomModel(false);
+                  setModel(e.target.value);
+                }
+              }}
+            >
+              {NVIDIA_MODELS.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.label}
+                </option>
+              ))}
+              <option value="__custom__">Custom model ID…</option>
+            </select>
+            {useCustomModel && (
+              <input
+                className="input mt-2"
+                placeholder="e.g. meta/llama-3.3-70b-instruct"
+                value={model}
+                onChange={(e) => setModel(e.target.value)}
+              />
+            )}
           </div>
 
           <div

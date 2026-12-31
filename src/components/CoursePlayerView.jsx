@@ -18,7 +18,8 @@ import QuizPanel from './QuizPanel';
 export default function CoursePlayerView({
   course,
   initialDayId,
-  geminiApiKey,
+  nvidiaApiKey,
+  nvidiaModel,
   onBack,
   onUpdateCourse,
   onMarkDayComplete,
@@ -360,7 +361,8 @@ export default function CoursePlayerView({
                 notes={currentNotes}
                 questions={currentQuestions}
                 lastScore={lastScore}
-                geminiApiKey={geminiApiKey}
+                nvidiaApiKey={nvidiaApiKey}
+                nvidiaModel={nvidiaModel}
                 onSaveQuestions={handleSaveQuestions}
                 onQuizCompleted={handleQuizCompleted}
                 onOpenSettings={onOpenSettings}

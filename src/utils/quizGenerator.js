@@ -191,13 +191,14 @@ Return ONLY a valid JSON array with no markdown code fences or extra text, match
 }
 
 /**
- * Parses and validates a JSON quiz array pasted by the user or returned by Gemini API.
+ * Parses and validates a JSON quiz array pasted by the user or returned by NVIDIA AI.
  */
 export function parseQuizJSON(rawText) {
   if (!rawText || typeof rawText !== 'string') {
     throw new Error('Paste a valid JSON array of quiz questions.');
   }
   const cleaned = rawText
+    .replace(/<think>[\s\S]*?<\/think>/gi, '')
     .replace(/```json\s*/gi, '')
     .replace(/```\s*/g, '')
     .trim();
@@ -228,39 +229,67 @@ export function parseQuizJSON(rawText) {
   });
 }
 
+export const NVIDIA_MODELS = [
+  { id: 'meta/llama-3.3-70b-instruct', label: 'Llama 3.3 70B Instruct (Recommended)' },
+  { id: 'nvidia/llama-3.1-nemotron-70b-instruct', label: 'NVIDIA Nemotron 70B Instruct' },
+  { id: 'meta/llama-3.1-8b-instruct', label: 'Llama 3.1 8B Instruct (Fast)' },
+  { id: 'mistralai/mixtral-8x22b-instruct-v0.1', label: 'Mixtral 8x22B Instruct' },
+  { id: 'qwen/qwen2.5-72b-instruct', label: 'Qwen 2.5 72B Instruct' },
+];
+
+export const DEFAULT_NVIDIA_MODEL = NVIDIA_MODELS[0].id;
+
 /**
- * Calls the Gemini API directly using the user's own locally-stored API key.
+ * Calls NVIDIA NIM (OpenAI-compatible) via local Vite proxy (/api/nvidia/chat)
+ * using the user's own locally-stored nvapi-... key.
  */
-export async function generateQuizWithGemini({
+export async function generateQuizWithNvidia({
   apiKey,
+  model = DEFAULT_NVIDIA_MODEL,
   courseTitle,
   dayTitle,
   notes = '',
   questionCount = 5,
 }) {
   if (!apiKey) {
-    throw new Error('Add your Gemini API key in Settings first.');
+    throw new Error('Add your NVIDIA API key in Settings first.');
   }
   const prompt = buildAIPrompt({ courseTitle, dayTitle, notes, questionCount });
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(
-    apiKey
-  )}`;
 
-  const res = await fetch(endpoint, {
+  const res = await fetch('/api/nvidia/chat', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${apiKey}`,
+    },
     body: JSON.stringify({
-      contents: [{ parts: [{ text: prompt }] }],
-      generationConfig: { temperature: 0.4 },
+      model: model || DEFAULT_NVIDIA_MODEL,
+      messages: [
+        {
+          role: 'system',
+          content:
+            'You are an expert course instructor. Respond ONLY with a valid JSON array of multiple-choice questions. No markdown fences, no commentary.',
+        },
+        { role: 'user', content: prompt },
+      ],
+      temperature: 0.3,
+      max_tokens: 2048,
     }),
   });
 
   if (!res.ok) {
     const errText = await res.text();
-    throw new Error(`Gemini API error (${res.status}): ${errText.slice(0, 180)}`);
+    let detail = errText.slice(0, 200);
+    try {
+      const parsed = JSON.parse(errText);
+      detail = parsed?.error?.message || parsed?.detail || parsed?.error || detail;
+    } catch {
+      // keep raw text snippet
+    }
+    throw new Error(`NVIDIA API error (${res.status}): ${detail}`);
   }
 
   const data = await res.json();
-  const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+  const text = data?.choices?.[0]?.message?.content || '';
   return parseQuizJSON(text);
 }

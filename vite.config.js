@@ -71,12 +71,67 @@ function decodeHtmlEntities(str) {
     .replace(/&#(\d+);/g, (_, code) => String.fromCharCode(Number(code)));
 }
 
+function readRequestBody(req) {
+  return new Promise((resolve, reject) => {
+    let body = '';
+    req.on('data', (chunk) => {
+      body += chunk;
+      if (body.length > 2 * 1024 * 1024) {
+        reject(new Error('Request body too large'));
+      }
+    });
+    req.on('end', () => resolve(body));
+    req.on('error', reject);
+  });
+}
+
 function youtubeProxyPlugin() {
   return {
     name: 'youtube-proxy-plugin',
     configureServer(server) {
       server.middlewares.use(async (req, res, next) => {
-        if (!req.url || !req.url.startsWith('/api/yt/')) return next();
+        if (!req.url) return next();
+
+        if (req.url === '/api/nvidia/chat' && req.method === 'POST') {
+          res.setHeader('Content-Type', 'application/json');
+          try {
+            const raw = await readRequestBody(req);
+            const payload = JSON.parse(raw || '{}');
+            const authHeader = req.headers.authorization || '';
+            const apiKey =
+              authHeader.replace(/^Bearer\s+/i, '').trim() || (payload.apiKey || '').trim();
+
+            if (!apiKey) {
+              res.statusCode = 400;
+              res.end(JSON.stringify({ error: 'Missing NVIDIA API key' }));
+              return;
+            }
+
+            const upstream = await fetch('https://integrate.api.nvidia.com/v1/chat/completions', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                Authorization: `Bearer ${apiKey}`,
+              },
+              body: JSON.stringify({
+                model: payload.model || 'meta/llama-3.3-70b-instruct',
+                messages: payload.messages || [],
+                temperature: payload.temperature ?? 0.3,
+                max_tokens: payload.max_tokens ?? 2048,
+              }),
+            });
+
+            const text = await upstream.text();
+            res.statusCode = upstream.status;
+            res.end(text);
+          } catch (err) {
+            res.statusCode = 502;
+            res.end(JSON.stringify({ error: err.message || 'NVIDIA API proxy error' }));
+          }
+          return;
+        }
+
+        if (!req.url.startsWith('/api/yt/')) return next();
 
         res.setHeader('Content-Type', 'application/json');
         const urlObj = new URL(req.url, 'http://localhost');

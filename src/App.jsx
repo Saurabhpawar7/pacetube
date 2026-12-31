@@ -7,6 +7,8 @@ import CoursePlayerView from './components/CoursePlayerView';
 import ImportModal from './components/ImportModal';
 import SettingsModal from './components/SettingsModal';
 
+import { DEFAULT_NVIDIA_MODEL } from './utils/quizGenerator';
+
 const STORAGE_KEY = 'pacetube_state_v1';
 
 function loadInitialState() {
@@ -21,7 +23,8 @@ function loadInitialState() {
           settings: {
             theme: 'light',
             defaultDailyMinutes: 30,
-            geminiApiKey: '',
+            nvidiaApiKey: '',
+            nvidiaModel: DEFAULT_NVIDIA_MODEL,
             ...(parsed.settings || {}),
           },
         };
@@ -36,7 +39,8 @@ function loadInitialState() {
     settings: {
       theme: 'light',
       defaultDailyMinutes: 30,
-      geminiApiKey: '',
+      nvidiaApiKey: '',
+      nvidiaModel: DEFAULT_NVIDIA_MODEL,
     },
   };
 }
@@ -205,7 +209,8 @@ export default function App() {
         <CoursePlayerView
           course={selectedCourse}
           initialDayId={selectedDayId}
-          geminiApiKey={state.settings.geminiApiKey}
+          nvidiaApiKey={state.settings.nvidiaApiKey}
+          nvidiaModel={state.settings.nvidiaModel}
           onBack={() => {
             setSelectedCourseId(null);
             setSelectedDayId(null);

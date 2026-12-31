@@ -13,7 +13,8 @@ import {
 } from 'lucide-react';
 import {
   buildAIPrompt,
-  generateQuizWithGemini,
+  DEFAULT_NVIDIA_MODEL,
+  generateQuizWithNvidia,
   generateSmartLocalQuiz,
   parseQuizJSON,
 } from '../utils/quizGenerator';
@@ -24,7 +25,8 @@ export default function QuizPanel({
   notes,
   questions,
   lastScore,
-  geminiApiKey,
+  nvidiaApiKey,
+  nvidiaModel,
   onSaveQuestions,
   onQuizCompleted,
   onToast,
@@ -106,17 +108,18 @@ export default function QuizPanel({
     );
   };
 
-  const handleGenerateGemini = async () => {
+  const handleGenerateNvidia = async () => {
     setError('');
-    if (!geminiApiKey) {
-      setError('Add a Gemini API key in Settings to generate AI questions directly.');
+    if (!nvidiaApiKey) {
+      setError('Add an NVIDIA API key (nvapi-...) in Settings to generate AI questions directly.');
       onOpenSettings?.();
       return;
     }
     setAiLoading(true);
     try {
-      const generated = await generateQuizWithGemini({
-        apiKey: geminiApiKey,
+      const generated = await generateQuizWithNvidia({
+        apiKey: nvidiaApiKey,
+        model: nvidiaModel || DEFAULT_NVIDIA_MODEL,
         courseTitle,
         dayTitle: day.title,
         notes,
@@ -127,7 +130,7 @@ export default function QuizPanel({
       setCurrentIndex(0);
       setSubmitted(false);
       setMode('take');
-      onToast?.(`AI created ${generated.length} tailored questions!`);
+      onToast?.(`NVIDIA AI created ${generated.length} tailored questions!`);
     } catch (err) {
       setError(err.message || 'Failed to generate AI quiz.');
     } finally {
@@ -471,18 +474,23 @@ export default function QuizPanel({
                 padding: 14,
               }}
             >
-              <strong className="text-sm">2. Gemini AI (Direct)</strong>
+              <strong className="text-sm">2. NVIDIA AI (Direct)</strong>
               <p className="helper-text mb-3">
-                Uses your own Gemini API key (saved locally) for deep comprehension & coding questions.
+                Uses your NVIDIA API key (<code>{(nvidiaModel || DEFAULT_NVIDIA_MODEL).split('/').pop()}</code>) for deep comprehension & coding questions.
               </p>
               <button
                 type="button"
                 className="btn btn-secondary btn-sm"
                 style={{ width: '100%' }}
                 disabled={aiLoading}
-                onClick={handleGenerateGemini}
+                onClick={handleGenerateNvidia}
               >
-                <Sparkles size={14} /> {aiLoading ? 'Generating…' : geminiApiKey ? 'Generate with Gemini' : 'Set API Key'}
+                <Sparkles size={14} />{' '}
+                {aiLoading
+                  ? 'Generating…'
+                  : nvidiaApiKey
+                  ? 'Generate with NVIDIA AI'
+                  : 'Set NVIDIA API Key'}
               </button>
             </div>
 
